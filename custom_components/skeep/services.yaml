@@ -1,0 +1,39 @@
+create_note:
+  fields:
+    text:
+      required: true
+      example: "Door code for the shed is 4321 #home"
+      selector:
+        text:
+          multiline: true
+    title:
+      selector:
+        text:
+    tags:
+      example: "home, codes"
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: skeep
+
+create_reminder:
+  fields:
+    text:
+      required: true
+      example: "Take the bins out"
+      selector:
+        text:
+    due:
+      example: "2026-11-18 19:00:00"
+      selector:
+        datetime:
+    urgent:
+      default: false
+      selector:
+        boolean:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: skeep

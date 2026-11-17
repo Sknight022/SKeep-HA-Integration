@@ -1,0 +1,6 @@
+{
+  "services": {
+    "create_note": { "service": "mdi:note-plus-outline" },
+    "create_reminder": { "service": "mdi:bell-plus-outline" }
+  }
+}

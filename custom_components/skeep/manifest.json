@@ -1,0 +1,19 @@
+{
+  "domain": "skeep",
+  "name": "SKeep",
+  "after_dependencies": [
+    "ai_task",
+    "todo"
+  ],
+  "codeowners": [
+    "@Sknight022"
+  ],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/Sknight022/SKeep-HA-Integration",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/Sknight022/SKeep-HA-Integration/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

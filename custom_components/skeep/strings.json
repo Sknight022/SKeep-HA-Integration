@@ -1,0 +1,90 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to SKeep",
+        "description": "Use SKeep's home-network address, not the Cloudflare one: SKeep shows it under Settings → Home Assistant integration. Make the token in SKeep: Settings → Devices and API tokens → Create API token.",
+        "data": {
+          "url": "SKeep address",
+          "token": "SKeep API token"
+        },
+        "data_description": {
+          "url": "For example http://192.168.1.50:8420",
+          "token": "The long code SKeep shows once when you create the token"
+        }
+      },
+      "reauth_confirm": {
+        "title": "SKeep needs a new token",
+        "description": "SKeep at {url} no longer accepts the token (it may have been removed in SKeep). Create a new one in SKeep: Settings → Devices and API tokens → Create API token.",
+        "data": {
+          "token": "SKeep API token"
+        }
+      },
+      "reconfigure": {
+        "title": "Change SKeep's address",
+        "data": {
+          "url": "SKeep address",
+          "token": "SKeep API token (leave empty to keep the current one)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Couldn't reach SKeep at that address. Check it's on and the address and port are right.",
+      "invalid_auth": "SKeep didn't accept that token.",
+      "redirect": "That address redirects somewhere else (probably the Cloudflare sign-in). Use SKeep's home-network address, like http://192.168.1.50:8420.",
+      "unknown": "Something unexpected went wrong. The Home Assistant log has the details."
+    },
+    "abort": {
+      "already_configured": "This SKeep is already set up.",
+      "reauth_successful": "Done. SKeep accepts the new token.",
+      "reconfigure_successful": "Done. SKeep's address is updated.",
+      "wrong_server": "That address is a different SKeep server."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "SKeep options",
+        "data": {
+          "todo_lists": "To-do lists to show in SKeep",
+          "answer_ai": "Answer SKeep's AI requests (tag suggestions)",
+          "ai_task_entity": "AI to use"
+        },
+        "data_description": {
+          "todo_lists": "Each list becomes a checklist note in SKeep. Tick, add, rename and delete work both ways. Removing a list here stops the syncing; its note stays in SKeep.",
+          "answer_ai": "SKeep asks Home Assistant's AI Task to suggest tags. It only writes text; it can't control anything.",
+          "ai_task_entity": "Leave empty to use Home Assistant's default AI Task entity."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connection": {
+        "name": "Connection"
+      }
+    }
+  },
+  "services": {
+    "create_note": {
+      "name": "Create note",
+      "description": "Adds a note to SKeep. If SKeep is unreachable, it's kept and sent when SKeep is back.",
+      "fields": {
+        "text": { "name": "Text", "description": "The note. Markdown works; #hashtags become tags." },
+        "title": { "name": "Title", "description": "Optional title." },
+        "tags": { "name": "Tags", "description": "Optional tags, e.g. shopping, home." },
+        "config_entry_id": { "name": "SKeep", "description": "Only needed if more than one SKeep is set up." }
+      }
+    },
+    "create_reminder": {
+      "name": "Create reminder",
+      "description": "Adds a reminder note to SKeep (tagged reminder, and urgent if set). If SKeep is unreachable, it's kept and sent when SKeep is back.",
+      "fields": {
+        "text": { "name": "Text", "description": "What to be reminded about." },
+        "due": { "name": "Due", "description": "When. Without a time zone, Home Assistant's own time zone is used." },
+        "urgent": { "name": "Urgent", "description": "Also tag it urgent." },
+        "config_entry_id": { "name": "SKeep", "description": "Only needed if more than one SKeep is set up." }
+      }
+    }
+  }
+}
