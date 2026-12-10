@@ -226,3 +226,25 @@ def test_no_item_text_is_ever_lost():
     for text in ["oat milk", "whole milk", "6 eggs", "butter", "bread", "tea"]:
         assert text in plan.body
         assert text in [i.text for i in after]
+
+
+def test_tick_in_ha_sorts_across_a_gap_like_the_app():
+    """Checklists split only by blank lines are one list (same rule as tickChecklistItem in the app)."""
+    body = "- [ ] milk\n- [x] bread\n\n- [ ] eggs\n- [ ] jam"
+    base = [Item("u1", "milk", False), Item("u2", "bread", True), Item("u3", "eggs", False), Item("u4", "jam", False)]
+    ha_now = ha(("u1", "milk", True), ("u2", "bread", True), ("u3", "eggs", False), ("u4", "jam", False))
+    plan = ts.plan_sync(base, ha_now, body)
+    assert plan.body == "- [ ] eggs\n- [ ] jam\n\n- [x] bread\n- [x] milk"
+    assert not plan.ha_changes
+    # Text between two lists keeps them apart.
+    body2 = "- [ ] milk\n- [ ] eggs\n\nLater\n- [ ] jam"
+    base2 = [Item("u1", "milk", False), Item("u3", "eggs", False), Item("u4", "jam", False)]
+    plan2 = ts.plan_sync(base2, ha(("u1", "milk", True), ("u3", "eggs", False), ("u4", "jam", False)), body2)
+    assert plan2.body == "- [ ] eggs\n- [x] milk\n\nLater\n- [ ] jam"
+
+
+def test_ticked_order_matches_the_app():
+    assert ts.ticked_order([False, True, False], 1) == [0, 2, 1]
+    assert ts.ticked_order([False, True, False, True], 2) == [0, 2, 1, 3]
+    assert ts.ticked_order([True, False, True, False], 3) == [1, 3, 0, 2]
+    assert ts.ticked_order([True, False, True], 2) == [1, 0, 2]

@@ -285,47 +285,78 @@ def _indent(raw: str) -> int:
     return len(raw) - len(raw.lstrip())
 
 
+def ticked_order(checked: list[bool], index: int) -> list[int]:
+    """Open items first, ticked items below them, each keeping their order, except that the item just ticked goes
+    to the very end. Returns the old indices in their new order. Same as tickedOrder in shared/src/checklist.ts."""
+    open_ = [i for i, c in enumerate(checked) if not c]
+    done = [i for i, c in enumerate(checked) if c and i != index]
+    if checked[index]:
+        done.append(index)
+    return open_ + done
+
+
 def _tick_move(rows: list[_Row], at: int) -> None:
-    """Move the item at `at` (already ticked/unticked) like ticking in SKeep: ticked to the bottom of its list,
-    unticked back up above the first ticked item. Same rule as tickChecklistItem in shared/src/checklist.ts."""
+    """Re-order the list of the item at `at` (already ticked/unticked) like ticking in SKeep: ticked items to the
+    bottom, blank-line gaps don't split a list (they end up between the open and ticked items), text does.
+    Same rule as tickChecklistItem in shared/src/checklist.ts. Only rows move; none is dropped."""
     ind = _indent(rows[at].raw)
+    n = len(rows)
+
+    def blank(r: _Row) -> bool:
+        return r.raw.strip() == ""
 
     def is_sibling(r: _Row) -> bool:
         return bool(TASK.match(r.raw)) and _indent(r.raw) == ind
 
     def inside(r: _Row) -> bool:
-        return r.raw.strip() != "" and _indent(r.raw) > ind
+        return not blank(r) and _indent(r.raw) > ind
+
+    def next_filled(i: int) -> int:
+        while i < n and blank(rows[i]):
+            i += 1
+        return i
 
     start = at
     for i in range(at - 1, -1, -1):
-        if inside(rows[i]):
+        if inside(rows[i]) or blank(rows[i]):
             continue
         if not is_sibling(rows[i]):
             break
         start = i
     blocks: list[tuple[list[_Row], bool]] = []
+    gaps: list[_Row] = []
     i, mine = start, -1
-    while i < len(rows) and is_sibling(rows[i]):
-        end = i + 1
-        while end < len(rows) and inside(rows[end]):
-            end += 1
-        if i == at:
-            mine = len(blocks)
-        blocks.append((rows[i:end], TASK.match(rows[i].raw).group(2) != " "))  # type: ignore[union-attr]
-        i = end
+    while i < n:
+        if is_sibling(rows[i]):
+            end = i + 1
+            while True:
+                if end < n and inside(rows[end]):
+                    end += 1
+                    continue
+                nxt = next_filled(end)  # a blank line inside an item (before its second paragraph)
+                if nxt > end and nxt < n and inside(rows[nxt]):
+                    end = nxt
+                    continue
+                break
+            if i == at:
+                mine = len(blocks)
+            blocks.append((rows[i:end], TASK.match(rows[i].raw).group(2) != " "))  # type: ignore[union-attr]
+            i = end
+        elif blank(rows[i]):
+            nxt = next_filled(i)
+            if nxt >= n or not is_sibling(rows[nxt]):
+                break  # blank lines after the list aren't part of it
+            gaps.extend(rows[i:nxt])
+            i = nxt
+        else:
+            break
     if mine < 0:
         return
-    checked = [c for _, c in blocks]
-    if checked[mine]:
-        target = None if mine == len(checked) - 1 else len(checked) - 1
-    else:
-        first = next((j for j, c in enumerate(checked) if c and j < mine), -1)
-        target = None if first < 0 else first
-    if target is None:
-        return
-    moved = blocks.pop(mine)
-    blocks.insert(target, moved)
-    rows[start:i] = [r for b, _ in blocks for r in b]
+    ordered = [blocks[k] for k in ticked_order([c for _, c in blocks], mine)]
+    open_rows = [r for b, c in ordered if not c for r in b]
+    done_rows = [r for b, c in ordered if c for r in b]
+    new = open_rows + gaps + done_rows if open_rows and done_rows else open_rows + done_rows + gaps
+    rows[start:i] = new
 
 
 def _render(

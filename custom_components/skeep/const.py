@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "skeep"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 CONF_URL = "url"
 CONF_TOKEN = "token"
@@ -20,3 +20,5 @@ SIGNAL_CONNECTION = f"{DOMAIN}_connection_"
 
 SERVICE_CREATE_NOTE = "create_note"
 SERVICE_CREATE_REMINDER = "create_reminder"
+SERVICE_COMPLETE_REMINDER = "complete_reminder"
+SERVICE_SNOOZE_REMINDER = "snooze_reminder"

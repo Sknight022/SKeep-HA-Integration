@@ -6,12 +6,14 @@ The Home Assistant integration for SKeep, a self-hosted notes app (the app itsel
   checklist note. Tick, add, rename and delete work both ways within a few seconds, including items Assist adds.
 - **Actions** `skeep.create_note` and `skeep.create_reminder`, for scripts, automations and Assist. If SKeep is
   unreachable, the note is kept in HA and sent when SKeep is back.
+- **Reminder notifications with buttons.** When any SKeep reminder is due (made in SKeep or by voice), HA notifies
+  your phone with Done / Snooze 1 h / Tomorrow 9:00, and the buttons update SKeep. One automation does it all.
 - **AI tag suggestions for SKeep**, run by HA's AI Task (`ai_task.generate_data`). SKeep asks, HA answers.
 - `binary_sensor.skeep_connection` shows whether HA is connected to SKeep.
 
 SKeep never gets a Home Assistant token. HA holds a SKeep token, which can only touch notes.
 
-Needs SKeep 0.6.0 or newer and Home Assistant 2025.8 or newer.
+Needs SKeep 0.6.0 or newer (0.7.0 for reminder notifications) and Home Assistant 2025.8 or newer.
 
 ## Install
 
@@ -61,8 +63,42 @@ The difference you'll notice: if SKeep is off when Assist makes a reminder, HA n
 (the old step just failed quietly).
 
 Once the script uses the new action, you can delete the `skeep_reminder:` entry under `rest_command:` in
-`configuration.yaml`. Keep `skeep_reminder_action` and the `skeep_auth` secret: the phone's Done / Snooze buttons
-(the "SKeep reminders" automation) still use them.
+`configuration.yaml`. (`skeep_reminder_action` and the `skeep_auth` secret are only used by SKeep's older webhook
+reminder setup; step 5 doesn't need them.)
+
+### 5. Reminder notifications (SKeep 0.7.0 and integration 0.2.0)
+
+Do these in order, so no reminder falls between the old setup and the new one:
+
+1. Update the integration in HACS (SKeep → Update) and restart Home Assistant.
+2. In SKeep: **Settings → Reminders → Home Assistant**. Check **Send through** says *SKeep integration*, fill in
+   **Notify with** (your phone's notify action, like `notify.mobile_app_your_phone`) and, if you want urgent
+   reminders spoken, **Announce urgent on** (an `assist_satellite.…` entity). Save.
+3. Copy the automation it shows. In HA: **Settings → Automations → Create automation → ⋮ → Edit in YAML**, paste,
+   save. It's called "SKeep reminders (integration)".
+4. **Disable** (don't delete) any automation that already notifies you about reminders, such as one triggered by
+   your calendar. Otherwise voice reminders notify twice.
+5. Back in SKeep, tick **Send reminders to Home Assistant** and press **Send test**: your phone should show a SKeep
+   notification.
+
+Voice reminders only get the new notification if your "Create Reminder" script uses `skeep.create_reminder`
+(step 4 above), because that's how SKeep hears about them.
+
+**To go back:** disable "SKeep reminders (integration)" and re-enable your old automation. Nothing else is needed.
+
+How it behaves:
+- Every reminder SKeep knows about notifies the same way. Reminders made in SKeep are also added to your calendar
+  (voice ones are already there from your script).
+- The notification stays until you press a button: tapping it or "Clear all" doesn't remove it (Android 14 and newer
+  still lets you swipe a single notification away).
+- Done marks the reminder done in SKeep (and archives it); Snooze moves its time in SKeep, and you're notified again
+  then. Finishing a reminder in SKeep clears the phone notification.
+- If SKeep is unreachable when you press a button, HA keeps it and sends it when SKeep is back.
+- Notifications come from SKeep, so if SKeep is off when a reminder is due, the notification comes when it's back
+  (up to 12 hours late).
+
+The automation listens for the `skeep_reminder` event, which carries `event` (`scheduled`, `due`, `closed` or
+`test`), `id`, `text`, `due` and `urgent`. You can build your own on it instead.
 
 ## Actions
 
@@ -70,8 +106,11 @@ Once the script uses the new action, you can delete the `skeep_reminder:` entry 
 |---|---|
 | `skeep.create_note` | `text` (required; Markdown and `#hashtags` work), `title`, `tags` (e.g. `shopping, home`) |
 | `skeep.create_reminder` | `text` (required), `due`, `urgent` |
+| `skeep.complete_reminder` | `id` (required): marks a reminder done |
+| `skeep.snooze_reminder` | `id` (required), `minutes` (default 60) or `until` (a date and time) |
 
-Both return `{id, queued}`: `queued: true` means SKeep was unreachable and HA will send it when SKeep is back.
+They return `{queued}` (the create actions also `id`): `queued: true` means SKeep was unreachable and HA will send
+it when SKeep is back.
 
 ## How the to-do sync behaves
 

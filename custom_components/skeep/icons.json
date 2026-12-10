@@ -1,6 +1,16 @@
 {
   "services": {
-    "create_note": { "service": "mdi:note-plus-outline" },
-    "create_reminder": { "service": "mdi:bell-plus-outline" }
+    "create_note": {
+      "service": "mdi:note-plus-outline"
+    },
+    "create_reminder": {
+      "service": "mdi:bell-plus-outline"
+    },
+    "complete_reminder": {
+      "service": "mdi:check-circle-outline"
+    },
+    "snooze_reminder": {
+      "service": "mdi:alarm-snooze"
+    }
   }
 }

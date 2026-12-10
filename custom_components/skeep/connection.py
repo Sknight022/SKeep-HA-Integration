@@ -107,7 +107,7 @@ class SkeepConnection:
                         "client": "home-assistant",
                         "name": self.name,
                         "version": f"HA {HA_VERSION} / skeep {VERSION}",
-                        "features": ["ai_task"],
+                        "features": ["ai_task", "reminders"],
                     }
                 )
             )

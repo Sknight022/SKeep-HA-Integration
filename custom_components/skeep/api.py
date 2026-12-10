@@ -6,6 +6,7 @@ HA calls SKeep at its home-network address with a SKeep API token. SKeep never g
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
 import aiohttp
 
@@ -100,3 +101,9 @@ class SkeepClient:
 
     async def create_reminder(self, payload: dict) -> dict:
         return await self.request("POST", "/api/reminders", payload)
+
+    async def complete_reminder(self, note_id: str) -> dict:
+        return await self.request("POST", f"/api/reminders/{quote(note_id, safe='')}/done", {})
+
+    async def snooze_reminder(self, note_id: str, until: str) -> dict:
+        return await self.request("POST", f"/api/reminders/{quote(note_id, safe='')}/snooze", {"until": until})

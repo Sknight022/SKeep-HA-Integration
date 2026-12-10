@@ -19,6 +19,7 @@ from .api import SkeepAuthError, SkeepClient, SkeepConnectionError, SkeepRequest
 from .connection import SkeepConnection
 from .const import CONF_AI_ENTITY, CONF_ANSWER_AI, CONF_TODO_LISTS, SIGNAL_CONNECTION
 from .mirror import TodoMirror
+from .reminders import EVENT_REMINDER, ReminderRelay
 from .storage import SkeepData
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,6 +42,7 @@ class SkeepRuntime:
         self._flushing = False
         self._ai_running: set[str] = set()
         self._reauth_started = False
+        self.reminders = ReminderRelay()
         self.connection = SkeepConnection(
             hass,
             client,
@@ -127,6 +129,13 @@ class SkeepRuntime:
             self._pulling = False
 
     async def _on_message(self, msg: dict) -> None:
+        if msg.get("type") == "reminder":
+            data, ack = self.reminders.handle(msg, datetime.now(UTC))
+            if data is not None:
+                self.hass.bus.async_fire(EVENT_REMINDER, {**data, "config_entry_id": self.entry.entry_id})
+            if ack is not None:
+                await self.connection.send(ack)
+            return
         if msg.get("type") == "ai_task" and isinstance(msg.get("id"), str):
             if msg["id"] not in self._ai_running:  # SKeep re-sends if an answer is slow; run it once
                 self._ai_running.add(msg["id"])
@@ -179,6 +188,23 @@ class SkeepRuntime:
 
     # ---- notes and reminders from HA (skeep.create_note / skeep.create_reminder) -----------------------
 
+    async def reminder_action(self, kind: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """Done / Snooze from the phone: tell SKeep now, or keep it and send it when SKeep is back.
+        Sending one twice does no harm (done stays done; a snooze sets the same time)."""
+        try:
+            await self._send(kind, payload)
+        except SkeepRequestError:
+            raise
+        except (SkeepConnectionError, SkeepAuthError) as err:
+            if len(self.data.outbox) >= OUTBOX_MAX:
+                raise
+            self.data.outbox.append({"kind": kind, "payload": payload, "queued_at": datetime.now(UTC).isoformat()})
+            await self.data.save()
+            async_dispatcher_send(self.hass, SIGNAL_CONNECTION + self.entry.entry_id)
+            _LOGGER.warning("SKeep is unreachable (%s); the reminder's %s is saved and will be sent when it's back", err, kind)
+            return {"queued": True}
+        return {"queued": False}
+
     async def create(self, kind: str, payload: dict[str, Any]) -> dict[str, Any]:
         """Send a note/reminder to SKeep now; if SKeep can't be reached, keep it and send it later.
         Each one carries its own id, so a retry after a lost reply can never make it twice."""
@@ -198,6 +224,10 @@ class SkeepRuntime:
         return {"id": note.get("id", payload["id"]), "queued": False}
 
     async def _send(self, kind: str, payload: dict[str, Any]) -> dict:
+        if kind == "reminder_done":
+            return await self.client.complete_reminder(payload["id"])
+        if kind == "reminder_snooze":
+            return await self.client.snooze_reminder(payload["id"], payload["until"])
         if kind == "reminder":
             return await self.client.create_reminder(payload)
         return await self.client.create_note(payload)

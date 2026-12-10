@@ -37,3 +37,38 @@ create_reminder:
       selector:
         config_entry:
           integration: skeep
+
+complete_reminder:
+  fields:
+    id:
+      required: true
+      example: "{{ trigger.event.data.id }}"
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: skeep
+
+snooze_reminder:
+  fields:
+    id:
+      required: true
+      example: "{{ trigger.event.data.id }}"
+      selector:
+        text:
+    minutes:
+      example: 60
+      selector:
+        number:
+          min: 1
+          max: 10080
+          unit_of_measurement: min
+    until:
+      example: "2026-12-11 09:00:00"
+      selector:
+        datetime:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: skeep

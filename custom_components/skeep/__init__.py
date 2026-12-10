@@ -3,6 +3,8 @@
 - Mirrors chosen HA to-do lists into SKeep checklist notes, both ways (mirror.py).
 - Actions skeep.create_note and skeep.create_reminder (services.py), queued if SKeep is unreachable.
 - Answers SKeep's AI requests with HA's ai_task.generate_data, over the WebSocket HA keeps open (runtime.py).
+- Reminders: fires the `skeep_reminder` event when SKeep says one is due (reminders.py), and the actions
+  skeep.complete_reminder / skeep.snooze_reminder for the phone's buttons (queued if SKeep is unreachable).
 
 Trust goes one way: HA holds a SKeep API token; SKeep never gets an HA token.
 """

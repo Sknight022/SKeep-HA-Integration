@@ -9,6 +9,7 @@ Run from the ha/ folder:  python -m pytest tests
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime, timedelta, timezone
 import importlib
 import json
 import os
@@ -414,5 +415,69 @@ def test_websocket_carries_ai_requests_both_ways(skeep):
             await conn.stop()
             await asyncio.wait_for(task, 5)  # run() ends by itself after stop()
             assert states == [True, False]
+
+    run(go())
+
+
+def test_reminders_over_the_websocket_and_the_phone_buttons(skeep):
+    """SKeep → HA: a reminder message arrives, becomes one event (reminders.py) and is acked, so SKeep stops
+    re-sending it. HA → SKeep: Done and Snooze (until a time) through the REST calls the actions use."""
+    url, token = skeep
+    const = types.ModuleType("homeassistant.const")
+    const.__version__ = "2026.10.4"
+    sys.modules.setdefault("homeassistant.const", const)
+    conn_mod = importlib.import_module("skeep_e2e.connection")
+    rem_mod = importlib.import_module("skeep_e2e.reminders")
+
+    async def go():
+        async with aiohttp.ClientSession() as session:
+            client = api_mod.SkeepClient(session, url, token)
+            settings = await client.request("PUT", "/api/settings/ha", {"enabled": True, "via": "integration"})
+            assert settings["via"] == "integration"
+            # A reminder made in SKeep: SKeep queues "scheduled" (HA adds it to the calendar).
+            note_id = "r" * 32
+            note = {"id": note_id, "title": "", "body": "dentist", "tags": [], "pinned": False, "archived": False,
+                    "colour": None, "dueAt": "2030-01-01T09:00:00.000Z", "done": False, "position": None, "source": "web",
+                    "createdAt": "2026-12-10T08:00:00.000Z", "updatedAt": "2026-12-10T08:00:00.000Z", "deletedAt": None, "version": 0}
+            await client.push(note, 0, None)
+            assert (await client.request("GET", "/api/settings/ha"))["pending"] == 1
+
+            relay = rem_mod.ReminderRelay()
+            fired: list[dict] = []
+            conn = None
+
+            async def on_message(msg):
+                if msg.get("type") == "reminder":
+                    data, ack = relay.handle(msg, datetime.now(UTC))
+                    if data:
+                        fired.append(data)
+                    if ack:
+                        await conn.send(ack)
+
+            async def nothing(*_):
+                pass
+
+            conn = conn_mod.SkeepConnection(
+                None, client, name="Test home", on_ready=nothing, on_changed=nothing, on_message=on_message,
+                on_state=lambda _: None, on_auth_failed=lambda: None,
+            )
+            task = asyncio.get_running_loop().create_task(conn.run())
+            for _ in range(50):
+                if fired and (await client.request("GET", "/api/settings/ha"))["pending"] == 0:
+                    break
+                await asyncio.sleep(0.1)
+            assert fired == [{"event": "scheduled", "id": note_id, "text": "dentist", "due": "2030-01-01T09:00:00.000Z", "urgent": False}]
+            assert (await client.request("GET", "/api/settings/ha"))["pending"] == 0  # acked
+
+            until = (datetime.now(UTC) + timedelta(days=2)).replace(microsecond=0)
+            snoozed = await client.snooze_reminder(note_id, until.astimezone(timezone(timedelta(hours=13))).isoformat())
+            assert snoozed["dueAt"] == until.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+            done = await client.complete_reminder(note_id)
+            assert done["done"] is True
+            with pytest.raises(api_mod.SkeepRequestError):
+                await client.complete_reminder("no-such-reminder")
+
+            await conn.stop()
+            await asyncio.wait_for(task, 5)
 
     run(go())

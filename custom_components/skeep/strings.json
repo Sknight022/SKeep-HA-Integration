@@ -70,20 +70,80 @@
       "name": "Create note",
       "description": "Adds a note to SKeep. If SKeep is unreachable, it's kept and sent when SKeep is back.",
       "fields": {
-        "text": { "name": "Text", "description": "The note. Markdown works; #hashtags become tags." },
-        "title": { "name": "Title", "description": "Optional title." },
-        "tags": { "name": "Tags", "description": "Optional tags, e.g. shopping, home." },
-        "config_entry_id": { "name": "SKeep", "description": "Only needed if more than one SKeep is set up." }
+        "text": {
+          "name": "Text",
+          "description": "The note. Markdown works; #hashtags become tags."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Optional title."
+        },
+        "tags": {
+          "name": "Tags",
+          "description": "Optional tags, e.g. shopping, home."
+        },
+        "config_entry_id": {
+          "name": "SKeep",
+          "description": "Only needed if more than one SKeep is set up."
+        }
       }
     },
     "create_reminder": {
       "name": "Create reminder",
       "description": "Adds a reminder note to SKeep (tagged reminder, and urgent if set). If SKeep is unreachable, it's kept and sent when SKeep is back.",
       "fields": {
-        "text": { "name": "Text", "description": "What to be reminded about." },
-        "due": { "name": "Due", "description": "When. Without a time zone, Home Assistant's own time zone is used." },
-        "urgent": { "name": "Urgent", "description": "Also tag it urgent." },
-        "config_entry_id": { "name": "SKeep", "description": "Only needed if more than one SKeep is set up." }
+        "text": {
+          "name": "Text",
+          "description": "What to be reminded about."
+        },
+        "due": {
+          "name": "Due",
+          "description": "When. Without a time zone, Home Assistant's own time zone is used."
+        },
+        "urgent": {
+          "name": "Urgent",
+          "description": "Also tag it urgent."
+        },
+        "config_entry_id": {
+          "name": "SKeep",
+          "description": "Only needed if more than one SKeep is set up."
+        }
+      }
+    },
+    "complete_reminder": {
+      "name": "Complete reminder",
+      "description": "Marks a SKeep reminder done (the phone notification's Done button). If SKeep is unreachable, it's kept and sent when SKeep is back.",
+      "fields": {
+        "id": {
+          "name": "Reminder id",
+          "description": "The reminder's id, from the skeep_reminder event."
+        },
+        "config_entry_id": {
+          "name": "SKeep",
+          "description": "Only needed if more than one SKeep is set up."
+        }
+      }
+    },
+    "snooze_reminder": {
+      "name": "Snooze reminder",
+      "description": "Moves a SKeep reminder later; SKeep notifies again then. If SKeep is unreachable, it's kept and sent when SKeep is back.",
+      "fields": {
+        "id": {
+          "name": "Reminder id",
+          "description": "The reminder's id, from the skeep_reminder event."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "Snooze for this long (default 60)."
+        },
+        "until": {
+          "name": "Until",
+          "description": "Or snooze until this date and time. Without a time zone, Home Assistant's own time zone is used."
+        },
+        "config_entry_id": {
+          "name": "SKeep",
+          "description": "Only needed if more than one SKeep is set up."
+        }
       }
     }
   }
